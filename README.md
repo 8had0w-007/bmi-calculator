@@ -1,4 +1,4 @@
-# bmi-calculator
+# BMI Calculator
 
 Calculating your BMI hasn't been easier than this.
 
