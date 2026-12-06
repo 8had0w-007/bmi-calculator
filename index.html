@@ -201,7 +201,7 @@ html.lock{overflow:hidden}
       setVal(k,S[k]);
     });
   });
-  var drawer=$('drawer'),scrim=$('scrim'),gear=$('gear');
+  var drawer=$('drawer'),scrim=$('scrim'),gear=$('gear'),depth=0;
   function view(v){$('dv-main').hidden=v!=='main';$('dv-themes').hidden=v!=='themes'}
   function setOpen(o){
     drawer.classList.toggle('open',o);scrim.classList.toggle('open',o);
@@ -209,20 +209,39 @@ html.lock{overflow:hidden}
     document.documentElement.classList.toggle('lock',o);
     if(!o)view('main');
   }
-  function sync(){setOpen(location.hash==='#settings')}
-  function closeDrawer(){if(location.hash==='#settings')location.hash='';else setOpen(false)}
-  window.addEventListener('hashchange',sync);
+  function apply(st){
+    var v=st&&st.v||'home';
+    depth=v==='themes'?2:v==='settings'?1:0;
+    setOpen(depth>0);
+    if(depth>0)view(depth===2?'themes':'main');
+  }
+  function push(v){
+    try{history.pushState({v:v},'')}catch(e){}
+    apply({v:v});
+  }
+  function closeDrawer(){
+    if(depth<1)return;
+    try{history.go(-depth)}catch(e){}
+    setTimeout(function(){if(depth>0)apply(null)},200);
+  }
+  function backOne(){
+    if(depth<1)return;
+    var want=depth-1;
+    try{history.back()}catch(e){}
+    setTimeout(function(){if(depth>want)apply({v:want===1?'settings':'home'})},200);
+  }
+  window.addEventListener('popstate',function(e){apply(e.state)});
   var gi=gear.firstElementChild;
   gi.addEventListener('animationend',function(){gi.classList.remove('spin')});
   gear.onclick=function(){
     gi.classList.remove('spin');void gi.getBoundingClientRect();gi.classList.add('spin');
-    setOpen(true);location.hash='settings';
+    if(depth===0)push('settings');
   };
   scrim.onclick=closeDrawer;
   $('close-s').onclick=closeDrawer;
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer()});
-  $('go-themes').onclick=function(){view('themes')};
-  $('back-t').onclick=function(){view('main')};
+  $('go-themes').onclick=function(){if(depth===1)push('themes')};
+  $('back-t').onclick=backOne;
   function applyTheme(t){
     document.documentElement.setAttribute('data-theme',t);
     var tc=document.getElementById('tc');if(tc)tc.setAttribute('content',{white:'#EAF1F0',darkgrey:'#2B2F32',black:'#000000'}[t]||'#EAF1F0');
@@ -236,7 +255,8 @@ html.lock{overflow:hidden}
   var saved='white';try{saved=localStorage.getItem('bmi-theme')||'white'}catch(e){}
   if(['white','darkgrey','black'].indexOf(saved)<0)saved='white';
   applyTheme(saved);
-  sync();
+  if(!history.state){try{history.replaceState({v:'home'},'')}catch(e){}}
+  apply(history.state);
   render();
   setTimeout(function(){$('splash').className='out'},900);
 })();
